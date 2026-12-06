@@ -15,7 +15,7 @@ local C = {
 	card2=Color3.fromRGB(34,41,57), line=Color3.fromRGB(46,56,76),
 	accent=Color3.fromRGB(70,130,255), accent2=Color3.fromRGB(150,190,255),
 	text=Color3.fromRGB(237,241,248), sub=Color3.fromRGB(140,153,175),
-	off=Color3.fromRGB(54,63,83), ok=Color3.fromRGB(46,200,130), warn=Color3.fromRGB(255,196,84),
+	off=Color3.fromRGB(54,63,83), ok=Color3.fromRGB(46,200,130),
 }
 
 local Config = {
@@ -23,7 +23,7 @@ local Config = {
 	Aim=false, Mode="Hold", Method="Camera", FOV=150, Speed=14, Sens=1,
 	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true,
 	Circle=true, MaxDist=900,
-	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true, Weapon=true,
+	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true,
 }
 
 local function inst(c,p,par) local o=Instance.new(c); if p then for k,v in pairs(p) do o[k]=v end end; if par then o.Parent=par end; return o end
@@ -45,7 +45,6 @@ local win = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,-W/2
 inst("UICorner",{CornerRadius=UDim.new(0,14)},win)
 inst("UIStroke",{Color=C.line,Thickness=1},win)
 
--- هيدر
 local top = inst("Frame",{Size=UDim2.new(1,0,0,54),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=win})
 inst("UICorner",{CornerRadius=UDim.new(0,14)},top)
 inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,1,-14),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=top})
@@ -63,7 +62,7 @@ local plabel = inst("TextLabel",{Size=UDim2.fromOffset(180,20),Position=UDim2.ne
 
 local closeB = inst("TextButton",{Size=UDim2.fromOffset(28,28),Position=UDim2.new(1,-40,0,13),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=C.sub,Text="×",Parent=top})
 inst("UICorner",{CornerRadius=UDim.new(0,8)},closeB)
-closeB.MouseButton1Click:Connect(function() win.Visible=false end)
+closeB.MouseButton1Click:Connect(function() win.Visible=false; shadow.Visible=false end)
 
 do
 	local d,s0,p0
@@ -72,7 +71,6 @@ do
 	UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then d=false end end)
 end
 
--- تابات
 local tabBar = inst("Frame",{Size=UDim2.new(1,-24,0,34),Position=UDim2.fromOffset(12,62),BackgroundTransparency=1,Parent=win})
 inst("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6)},tabBar)
 
@@ -108,10 +106,9 @@ local function addTab(n,label)
 	makePage(n)
 end
 
--- فوتر
 local footer = inst("Frame",{Size=UDim2.new(1,0,0,26),Position=UDim2.new(0,0,1,-26),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=win})
 inst("UICorner",{CornerRadius=UDim.new(0,14)},footer)
-inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,0,0),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=footer})
+inst("Frame",{Size=UDim2.new(1,0,0,14),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=footer})
 inst("TextLabel",{Size=UDim2.fromOffset(220,26),Position=UDim2.fromOffset(14,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="TOP STORE V3 · VENICE",Parent=footer})
 local fstatus = inst("TextLabel",{Size=UDim2.fromOffset(300,26),Position=UDim2.new(1,-314,0,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="idle",Parent=footer})
 
@@ -233,7 +230,6 @@ toggle(P.ESP,"NPCs",false,function(v) Config.ESPNPCs=v; refreshAllESP() end)
 section(P.ESP,"Elements")
 toggle(P.ESP,"Box",true,function(v) Config.Box=v end)
 toggle(P.ESP,"Name",true,function(v) Config.Name=v end)
-toggle(P.ESP,"Weapon",true,function(v) Config.Weapon=v end)
 toggle(P.ESP,"Health",true,function(v) Config.HP=v end)
 toggle(P.ESP,"Distance",true,function(v) Config.Dist=v end)
 toggle(P.ESP,"Glow",true,function(v) Config.Glow=v; refreshAllESP() end)
@@ -272,24 +268,25 @@ local function createESP(ch,isPlayer)
 	if not head then return end
 	local col = isPlayer and Color3.fromRGB(90,190,255) or Color3.fromRGB(255,95,95)
 
-	local bill=inst("BillboardGui",{Name="VESP",Size=UDim2.fromOffset(120,164),StudsOffset=Vector3.new(0,0.7,0),AlwaysOnTop=true,MaxDistance=3000,Adornee=head,Parent=head})
+	local bill=inst("BillboardGui",{Name="VESP",Size=UDim2.fromOffset(140,190),StudsOffset=Vector3.new(0,0.7,0),AlwaysOnTop=true,MaxDistance=3000,Adornee=head,Parent=head})
+	inst("TextLabel",{Name="Name",Size=UDim2.fromOffset(140,18),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text=ch.Name,Parent=bill})
 
-	inst("TextLabel",{Name="Name",Size=UDim2.fromOffset(120,18),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text=ch.Name,Parent=bill})
-	inst("TextLabel",{Name="Weapon",Size=UDim2.fromOffset(120,14),Position=UDim2.fromOffset(0,19),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.warn,TextStrokeTransparency=0.25,TextScaled=true,Text="",Parent=bill})
-
-	local box=inst("Frame",{Name="Box",Size=UDim2.fromOffset(120,100),Position=UDim2.fromOffset(0,36),BackgroundTransparency=1,Parent=bill})
+	-- الصندوق: عرض 90 ارتفاع 120 بحجم منطقي حول الجسم
+	local box=inst("Frame",{Name="Box",Size=UDim2.fromOffset(90,120),Position=UDim2.fromOffset(25,22),BackgroundTransparency=1,Parent=bill})
 	local function line(nm,x,y,w,h)
 		inst("Frame",{Name=nm,Size=UDim2.fromOffset(w,h),Position=UDim2.fromOffset(x,y),BackgroundColor3=col,BorderSizePixel=0,Parent=box})
 	end
-	line("L1",0,0,120,2)
-	line("L2",0,98,120,2)
-	line("L3",0,0,2,100)
-	line("L4",118,0,2,100)
+	line("T",0,0,90,1.5)
+	line("B",0,118.5,90,1.5)
+	line("L",0,0,1.5,120)
+	line("R",88.5,0,1.5,120)
 
-	inst("Frame",{Name="HPBack",Size=UDim2.fromOffset(5,100),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(30,30,36),BorderSizePixel=0,Parent=box})
-	inst("Frame",{Name="HP",Size=UDim2.fromOffset(5,100),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(70,220,110),BorderSizePixel=0,Parent=box})
+	-- شريط الصحة على يسار الصندوق
+	local hpBack=inst("Frame",{Name="HPBack",Size=UDim2.fromOffset(4,120),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(35,35,42),BorderSizePixel=0,Parent=box})
+	local hp=inst("Frame",{Name="HP",Size=UDim2.fromOffset(4,120),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(70,220,110),BorderSizePixel=0,Parent=box})
+	local hpTxt=inst("TextLabel",{Name="HPText",Size=UDim2.fromOffset(40,12),Position=UDim2.fromOffset(-30,0),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=10,TextColor3=Color3.fromRGB(70,220,110),TextStrokeTransparency=0.3,Text="",Parent=box})
 
-	inst("TextLabel",{Name="Dist",Size=UDim2.fromOffset(120,16),Position=UDim2.fromOffset(0,140),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text="",Parent=bill})
+	inst("TextLabel",{Name="Dist",Size=UDim2.fromOffset(140,16),Position=UDim2.fromOffset(0,148),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text="",Parent=bill})
 
 	if Config.Glow then
 		local hl=inst("Highlight",{Name="VESP",FillColor=col,FillTransparency=0.78,OutlineColor=col,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},ch)
@@ -337,7 +334,6 @@ task.spawn(function()
 				if not ch.Parent then removeESP(ch) else
 					local box=b:FindFirstChild("Box")
 					local nm=b:FindFirstChild("Name")
-					local wp=b:FindFirstChild("Weapon")
 					local ds=b:FindFirstChild("Dist")
 					local hum=ch:FindFirstChildOfClass("Humanoid")
 					local root=ch:FindFirstChild("HumanoidRootPart")
@@ -346,23 +342,23 @@ task.spawn(function()
 						box.Visible=Config.Box
 						local hb=box:FindFirstChild("HPBack")
 						local hp=box:FindFirstChild("HP")
+						local ht=box:FindFirstChild("HPText")
 						if hb then hb.Visible=Config.HP end
+						if ht then ht.Visible=Config.HP end
 						if hp and hum then
 							hp.Visible=Config.HP
 							local pct=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
-							hp.Size=UDim2.fromOffset(5,math.max(100*pct,1))
-							hp.Position=UDim2.fromOffset(-8,100-(100*pct))
+							hp.Size=UDim2.fromOffset(4,math.max(120*pct,1))
+							hp.Position=UDim2.fromOffset(-8,120-(120*pct))
 							hp.BackgroundColor3=Color3.fromRGB(255*(1-pct),220*pct,70)
+							if ht then
+								ht.Text=tostring(math.floor(hum.Health))
+								ht.TextColor3=hp.BackgroundColor3
+							end
 						end
 					end
 
 					if nm then nm.Visible=Config.Name end
-
-					if wp then
-						local tool=ch:FindFirstChildOfClass("Tool")
-						wp.Visible = Config.Weapon and tool ~= nil
-						wp.Text = tool and tool.Name or ""
-					end
 
 					if ds and root then
 						ds.Visible=Config.Dist
