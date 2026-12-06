@@ -1,5 +1,5 @@
 --===================================================================
---  TOP STORE V3  ·  VENICE     [ Aim · ESP · Settings ]
+--  TOP STORE V3  ·  VENICE      [ Aim · ESP · Settings ]
 --===================================================================
 local Players    = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -11,11 +11,11 @@ local HOST = (gethui and gethui()) or game:GetService("CoreGui")
 if HOST:FindFirstChild("TopStoreV3") then HOST.TopStoreV3:Destroy() end
 
 local C = {
-	bg=Color3.fromRGB(11,14,20), bar=Color3.fromRGB(18,23,34), card=Color3.fromRGB(28,34,48),
-	card2=Color3.fromRGB(35,42,58), line=Color3.fromRGB(48,58,78),
+	bg=Color3.fromRGB(10,13,19), bar=Color3.fromRGB(17,22,32), card=Color3.fromRGB(26,32,45),
+	card2=Color3.fromRGB(34,41,57), line=Color3.fromRGB(46,56,76),
 	accent=Color3.fromRGB(70,130,255), accent2=Color3.fromRGB(150,190,255),
-	text=Color3.fromRGB(237,241,248), sub=Color3.fromRGB(145,158,180),
-	off=Color3.fromRGB(55,64,84), ok=Color3.fromRGB(46,200,130),
+	text=Color3.fromRGB(237,241,248), sub=Color3.fromRGB(140,153,175),
+	off=Color3.fromRGB(54,63,83), ok=Color3.fromRGB(46,200,130), warn=Color3.fromRGB(255,196,84),
 }
 
 local Config = {
@@ -23,7 +23,7 @@ local Config = {
 	Aim=false, Mode="Hold", Method="Camera", FOV=150, Speed=14, Sens=1,
 	Part="Head", TeamCheck=true, WallCheck=false, NPCAim=true,
 	Circle=true, MaxDist=900,
-	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true,
+	ESPPlayers=false, ESPNPCs=false, Box=true, Name=true, HP=true, Dist=true, Glow=true, Weapon=true,
 }
 
 local function inst(c,p,par) local o=Instance.new(c); if p then for k,v in pairs(p) do o[k]=v end end; if par then o.Parent=par end; return o end
@@ -36,42 +36,51 @@ local running, aimHeld = true, false
 
 --=============================== ROOT ===============================
 local gui = inst("ScreenGui",{Name="TopStoreV3",ResetOnSpawn=false,IgnoreGuiInset=true,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,DisplayOrder=999,Parent=HOST})
-local W,H = 660,470
+local W,H = 700,500
+
+local shadow = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,-W/2+8,0.5,-H/2+10),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=0.45,BorderSizePixel=0,Parent=gui})
+inst("UICorner",{CornerRadius=UDim.new(0,16)},shadow)
+
 local win = inst("Frame",{Size=UDim2.fromOffset(W,H),Position=UDim2.new(0.5,-W/2,0.5,-H/2),BackgroundColor3=C.bg,BorderSizePixel=0,Parent=gui})
-inst("UICorner",{CornerRadius=UDim.new(0,12)},win)
+inst("UICorner",{CornerRadius=UDim.new(0,14)},win)
 inst("UIStroke",{Color=C.line,Thickness=1},win)
 
 -- هيدر
-local top = inst("Frame",{Size=UDim2.new(1,0,0,48),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=win})
-inst("UICorner",{CornerRadius=UDim.new(0,12)},top)
-inst("Frame",{Size=UDim2.new(1,0,0,12),Position=UDim2.new(0,0,1,-12),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=top})
+local top = inst("Frame",{Size=UDim2.new(1,0,0,54),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=win})
+inst("UICorner",{CornerRadius=UDim.new(0,14)},top)
+inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,1,-14),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=top})
 
-inst("TextLabel",{Size=UDim2.fromOffset(200,24),Position=UDim2.fromOffset(16,10),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=19,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Text="TOP STORE",Parent=top})
-inst("TextLabel",{Size=UDim2.fromOffset(46,20),Position=UDim2.fromOffset(132,14),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=Color3.new(1,1,1),Text="V3",Parent=top})
-inst("UICorner",{CornerRadius=UDim.new(0,5)},top:FindFirstChildWhichIsA("TextLabel",true) or top)
+local logo = inst("Frame",{Size=UDim2.fromOffset(32,32),Position=UDim2.fromOffset(16,11),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=top})
+inst("UICorner",{CornerRadius=UDim.new(0,8)},logo)
+inst("TextLabel",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.GothamBlack,TextSize=17,TextColor3=Color3.new(1,1,1),Text="V",Parent=logo})
 
-local v3 = inst("TextLabel",{Size=UDim2.fromOffset(40,20),Position=UDim2.fromOffset(134,14),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=Color3.new(1,1,1),Text="V3",Parent=top})
-inst("UICorner",{CornerRadius=UDim.new(0,5)},v3)
+inst("TextLabel",{Size=UDim2.fromOffset(150,22),Position=UDim2.fromOffset(58,10),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=18,TextColor3=Color3.new(1,1,1),TextXAlignment=Enum.TextXAlignment.Left,Text="TOP STORE",Parent=top})
+local v3 = inst("TextLabel",{Size=UDim2.fromOffset(34,18),Position=UDim2.fromOffset(168,14),BackgroundColor3=C.accent,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=Color3.new(1,1,1),Text="V3",Parent=top})
+inst("UICorner",{CornerRadius=UDim.new(0,4)},v3)
+inst("TextLabel",{Size=UDim2.fromOffset(230,16),Position=UDim2.fromOffset(58,32),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="VENICE EDITION · ARABSPIN",Parent=top})
 
-local plabel = inst("TextLabel",{Size=UDim2.fromOffset(200,20),Position=UDim2.new(1,-216,0,14),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Right,Text=LP.Name,Parent=top})
-inst("Frame",{Size=UDim2.new(1,0,0,2),Position=UDim2.new(0,0,1,-2),BackgroundColor3=C.accent,BorderSizePixel=0,Parent=win})
+local plabel = inst("TextLabel",{Size=UDim2.fromOffset(180,20),Position=UDim2.new(1,-250,0,10),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Right,Text=LP.Name,Parent=top})
+
+local closeB = inst("TextButton",{Size=UDim2.fromOffset(28,28),Position=UDim2.new(1,-40,0,13),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=C.sub,Text="×",Parent=top})
+inst("UICorner",{CornerRadius=UDim.new(0,8)},closeB)
+closeB.MouseButton1Click:Connect(function() win.Visible=false end)
 
 do
 	local d,s0,p0
 	top.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then d,s0,p0=true,i.Position,win.Position end end)
-	UIS.InputChanged:Connect(function(i) if d and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local m=i.Position-s0; win.Position=UDim2.new(p0.X.Scale,p0.X.Offset+m.X,p0.Y.Scale,p0.Y.Offset+m.Y) end end)
+	UIS.InputChanged:Connect(function(i) if d and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local m=i.Position-s0; win.Position=UDim2.new(p0.X.Scale,p0.X.Offset+m.X,p0.Y.Scale,p0.Y.Offset+m.Y); shadow.Position=win.Position+UDim2.fromOffset(8,10) end end)
 	UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then d=false end end)
 end
 
--- تابات أفقية
-local tabBar = inst("Frame",{Size=UDim2.new(1,-20,0,32),Position=UDim2.fromOffset(10,54),BackgroundTransparency=1,Parent=win})
+-- تابات
+local tabBar = inst("Frame",{Size=UDim2.new(1,-24,0,34),Position=UDim2.fromOffset(12,62),BackgroundTransparency=1,Parent=win})
 inst("UIListLayout",{FillDirection=Enum.FillDirection.Horizontal,Padding=UDim.new(0,6)},tabBar)
 
-local content = inst("Frame",{Size=UDim2.new(1,-20,1,-98),Position=UDim2.fromOffset(10,92),BackgroundTransparency=1,Parent=win})
+local content = inst("Frame",{Size=UDim2.new(1,-24,1,-134),Position=UDim2.fromOffset(12,102),BackgroundTransparency=1,Parent=win})
 local pages,current = {},nil
 
 local function makePage(n)
-	local p=inst("ScrollingFrame",{Name=n,Size=UDim2.new(1,-12,1,0),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=C.accent,CanvasSize=UDim2.new(),Visible=false,Parent=content})
+	local p=inst("ScrollingFrame",{Name=n,Size=UDim2.new(1,-10,1,0),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,ScrollBarImageColor3=C.accent,CanvasSize=UDim2.new(),Visible=false,Parent=content})
 	inst("UIListLayout",{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},p)
 	p:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(function()
 		p.CanvasSize=UDim2.fromOffset(0,p.UIListLayout.AbsoluteContentSize.Y+16)
@@ -93,22 +102,32 @@ local function switch(n)
 end
 
 local function addTab(n,label)
-	local b=inst("TextButton",{Name=n,Size=UDim2.fromOffset(96,30),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.sub,Text=label,AutoButtonColor=false,Parent=tabBar})
-	inst("UICorner",{CornerRadius=UDim.new(0,7)},b)
+	local b=inst("TextButton",{Name=n,Size=UDim2.fromOffset(104,32),BackgroundColor3=C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.sub,Text=label,AutoButtonColor=false,Parent=tabBar})
+	inst("UICorner",{CornerRadius=UDim.new(0,8)},b)
 	b.MouseButton1Click:Connect(function() switch(n) end)
 	makePage(n)
 end
 
+-- فوتر
+local footer = inst("Frame",{Size=UDim2.new(1,0,0,26),Position=UDim2.new(0,0,1,-26),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=win})
+inst("UICorner",{CornerRadius=UDim.new(0,14)},footer)
+inst("Frame",{Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,0,0),BackgroundColor3=C.bar,BorderSizePixel=0,Parent=footer})
+inst("TextLabel",{Size=UDim2.fromOffset(220,26),Position=UDim2.fromOffset(14,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Left,Text="TOP STORE V3 · VENICE",Parent=footer})
+local fstatus = inst("TextLabel",{Size=UDim2.fromOffset(300,26),Position=UDim2.new(1,-314,0,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="idle",Parent=footer})
+
 --============================== WIDGETS =============================
-local function section(p,t) inst("TextLabel",{Size=UDim2.new(1,0,0,20),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=string.upper(t),Parent=p}) end
-local function card(p,h) local r=inst("Frame",{Size=UDim2.new(1,0,0,h or 34),BackgroundColor3=C.card,BorderSizePixel=0,Parent=p}); inst("UICorner",{CornerRadius=UDim.new(0,7)},r); inst("UIStroke",{Color=C.line,Thickness=1},r); return r end
+local function section(p,t)
+	inst("Frame",{Size=UDim2.new(1,0,0,1),BackgroundColor3=C.line,BorderSizePixel=0,Parent=p})
+	inst("TextLabel",{Size=UDim2.new(1,0,0,20),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=11,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=string.upper(t),Parent=p})
+end
+local function card(p,h) local r=inst("Frame",{Size=UDim2.new(1,0,0,h or 34),BackgroundColor3=C.card,BorderSizePixel=0,Parent=p}); inst("UICorner",{CornerRadius=UDim.new(0,8)},r); inst("UIStroke",{Color=C.line,Thickness=1},r); return r end
 
 local function toggle(p,label,def,cb)
 	local r=card(p,34)
 	inst("TextLabel",{Size=UDim2.new(1,-60,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text=label,Parent=r})
 	local sw=inst("Frame",{Size=UDim2.fromOffset(42,22),Position=UDim2.new(1,-54,0.5,-11),BackgroundColor3=C.off,BorderSizePixel=0,Parent=r})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},sw)
-	local dot=inst("Frame",{Size=UDim2.fromOffset(18,18),Position=UDim2.fromOffset(2,2),BackgroundColor3=Color3.fromRGB(225,232,242),BorderSizePixel=0,Parent=sw})
+	local dot=inst("Frame",{Size=UDim2.fromOffset(18,18),Position=UDim2.fromOffset(2,2),BackgroundColor3=Color3.fromRGB(228,234,244),BorderSizePixel=0,Parent=sw})
 	inst("UICorner",{CornerRadius=UDim.new(1,0)},dot)
 	local st=def
 	local function render()
@@ -141,7 +160,7 @@ local function dropdown(p,label,opts,def,cb)
 	local r=card(p,34)
 	local hd=inst("TextButton",{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=13,TextColor3=C.text,TextXAlignment=Enum.TextXAlignment.Left,Text="  "..label..":  "..def,Parent=r})
 	local hl=inst("Frame",{Size=UDim2.new(1,0,0,0),BackgroundColor3=C.bar,BorderSizePixel=0,ClipsDescendants=true,Parent=p})
-	inst("UICorner",{CornerRadius=UDim.new(0,7)},hl)
+	inst("UICorner",{CornerRadius=UDim.new(0,8)},hl)
 	inst("UIListLayout",{Padding=UDim.new(0,2)},hl)
 	local op=false
 	hd.MouseButton1Click:Connect(function()
@@ -177,13 +196,13 @@ end
 
 local function button(p,label,cb,acc)
 	local b=inst("TextButton",{Size=UDim2.new(1,0,0,32),BackgroundColor3=acc and C.accent or C.card,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=acc and Color3.new(1,1,1) or C.text,Text=label,Parent=p})
-	inst("UICorner",{CornerRadius=UDim.new(0,7)},b)
+	inst("UICorner",{CornerRadius=UDim.new(0,8)},b)
 	inst("UIStroke",{Color=C.line,Thickness=1},b)
 	b.MouseButton1Click:Connect(cb)
 end
 
 --============================== TABS ================================
-addTab("Aim","AIM")
+addTab("Aim","AIM BOT")
 addTab("ESP","ESP")
 addTab("Settings","SETTINGS")
 local P=pages
@@ -206,7 +225,7 @@ toggle(P.Aim,"Wall Check",false,function(v) Config.WallCheck=v end)
 toggle(P.Aim,"Aim at NPCs",true,function(v) Config.NPCAim=v end)
 section(P.Aim,"Status")
 local status=inst("TextLabel",{Size=UDim2.new(1,0,0,30),BackgroundColor3=C.bar,BorderSizePixel=0,Font=Enum.Font.Gotham,TextSize=12,TextColor3=C.sub,Text="Target: —",Parent=P.Aim})
-inst("UICorner",{CornerRadius=UDim.new(0,7)},status)
+inst("UICorner",{CornerRadius=UDim.new(0,8)},status)
 
 section(P.ESP,"ESP")
 toggle(P.ESP,"Players",false,function(v) Config.ESPPlayers=v; refreshAllESP() end)
@@ -214,6 +233,7 @@ toggle(P.ESP,"NPCs",false,function(v) Config.ESPNPCs=v; refreshAllESP() end)
 section(P.ESP,"Elements")
 toggle(P.ESP,"Box",true,function(v) Config.Box=v end)
 toggle(P.ESP,"Name",true,function(v) Config.Name=v end)
+toggle(P.ESP,"Weapon",true,function(v) Config.Weapon=v end)
 toggle(P.ESP,"Health",true,function(v) Config.HP=v end)
 toggle(P.ESP,"Distance",true,function(v) Config.Dist=v end)
 toggle(P.ESP,"Glow",true,function(v) Config.Glow=v; refreshAllESP() end)
@@ -237,6 +257,7 @@ end)
 
 --============================== ESP =================================
 local bills={}
+
 local function removeESP(ch)
 	local b=bills[ch]
 	if b then pcall(function() b:Destroy() end); bills[ch]=nil end
@@ -250,14 +271,28 @@ local function createESP(ch,isPlayer)
 	local head=ch:FindFirstChild("Head") or ch.PrimaryPart
 	if not head then return end
 	local col = isPlayer and Color3.fromRGB(90,190,255) or Color3.fromRGB(255,95,95)
-	local bill=inst("BillboardGui",{Name="VESP",Size=UDim2.fromOffset(80,110),StudsOffset=Vector3.new(0,0.7,0),AlwaysOnTop=true,MaxDistance=3000,Adornee=head,Parent=head})
-	inst("TextLabel",{Name="Name",Size=UDim2.new(1,0,0,16),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=13,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text=ch.Name,Parent=bill})
-	local box=inst("Frame",{Name="Box",Size=UDim2.fromOffset(52,74),Position=UDim2.new(0.5,0,20,0),AnchorPoint=Vector2.new(0.5,0),BackgroundTransparency=1,Parent=bill})
-	inst("UIStroke",{Color=col,Thickness=1.2},box)
-	inst("Frame",{Name="HP",Size=UDim2.new(0,3,1,0),Position=UDim2.new(0,0,1,0),AnchorPoint=Vector2.new(0,1),BackgroundColor3=Color3.fromRGB(70,220,110),BorderSizePixel=0,Parent=box})
-	inst("TextLabel",{Name="Dist",Size=UDim2.new(1,0,0,14),Position=UDim2.new(0,0,98,0),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=col,TextStrokeTransparency=0.3,TextScaled=true,Text="",Parent=bill})
+
+	local bill=inst("BillboardGui",{Name="VESP",Size=UDim2.fromOffset(120,164),StudsOffset=Vector3.new(0,0.7,0),AlwaysOnTop=true,MaxDistance=3000,Adornee=head,Parent=head})
+
+	inst("TextLabel",{Name="Name",Size=UDim2.fromOffset(120,18),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text=ch.Name,Parent=bill})
+	inst("TextLabel",{Name="Weapon",Size=UDim2.fromOffset(120,14),Position=UDim2.fromOffset(0,19),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=11,TextColor3=C.warn,TextStrokeTransparency=0.25,TextScaled=true,Text="",Parent=bill})
+
+	local box=inst("Frame",{Name="Box",Size=UDim2.fromOffset(120,100),Position=UDim2.fromOffset(0,36),BackgroundTransparency=1,Parent=bill})
+	local function line(nm,x,y,w,h)
+		inst("Frame",{Name=nm,Size=UDim2.fromOffset(w,h),Position=UDim2.fromOffset(x,y),BackgroundColor3=col,BorderSizePixel=0,Parent=box})
+	end
+	line("L1",0,0,120,2)
+	line("L2",0,98,120,2)
+	line("L3",0,0,2,100)
+	line("L4",118,0,2,100)
+
+	inst("Frame",{Name="HPBack",Size=UDim2.fromOffset(5,100),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(30,30,36),BorderSizePixel=0,Parent=box})
+	inst("Frame",{Name="HP",Size=UDim2.fromOffset(5,100),Position=UDim2.fromOffset(-8,0),BackgroundColor3=Color3.fromRGB(70,220,110),BorderSizePixel=0,Parent=box})
+
+	inst("TextLabel",{Name="Dist",Size=UDim2.fromOffset(120,16),Position=UDim2.fromOffset(0,140),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=12,TextColor3=col,TextStrokeTransparency=0.25,TextScaled=true,Text="",Parent=bill})
+
 	if Config.Glow then
-		local hl=inst("Highlight",{Name="VESP",FillColor=col,FillTransparency=0.75,OutlineColor=col,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},ch)
+		local hl=inst("Highlight",{Name="VESP",FillColor=col,FillTransparency=0.78,OutlineColor=col,DepthMode=Enum.HighlightDepthMode.AlwaysOnTop},ch)
 		hl.Adornee=ch
 	end
 	bills[ch]=bill
@@ -283,7 +318,7 @@ end
 
 task.spawn(function()
 	while running do
-		task.wait(0.6)
+		task.wait(0.4)
 		if Config.ESPPlayers or Config.ESPNPCs then
 			if Config.ESPPlayers then
 				for _,p in ipairs(Players:GetPlayers()) do
@@ -300,17 +335,41 @@ task.spawn(function()
 			end
 			for ch,b in pairs(bills) do
 				if not ch.Parent then removeESP(ch) else
-					local box=b:FindFirstChild("Box"); local hp=b:FindFirstChild("HP")
-					local nm=b:FindFirstChild("Name"); local ds=b:FindFirstChild("Dist")
-					local hum=ch:FindFirstChildOfClass("Humanoid"); local root=ch:FindFirstChild("HumanoidRootPart")
-					if box then box.Visible=Config.Box end
+					local box=b:FindFirstChild("Box")
+					local nm=b:FindFirstChild("Name")
+					local wp=b:FindFirstChild("Weapon")
+					local ds=b:FindFirstChild("Dist")
+					local hum=ch:FindFirstChildOfClass("Humanoid")
+					local root=ch:FindFirstChild("HumanoidRootPart")
+
+					if box then
+						box.Visible=Config.Box
+						local hb=box:FindFirstChild("HPBack")
+						local hp=box:FindFirstChild("HP")
+						if hb then hb.Visible=Config.HP end
+						if hp and hum then
+							hp.Visible=Config.HP
+							local pct=math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1)
+							hp.Size=UDim2.fromOffset(5,math.max(100*pct,1))
+							hp.Position=UDim2.fromOffset(-8,100-(100*pct))
+							hp.BackgroundColor3=Color3.fromRGB(255*(1-pct),220*pct,70)
+						end
+					end
+
 					if nm then nm.Visible=Config.Name end
+
+					if wp then
+						local tool=ch:FindFirstChildOfClass("Tool")
+						wp.Visible = Config.Weapon and tool ~= nil
+						wp.Text = tool and tool.Name or ""
+					end
+
 					if ds and root then
 						ds.Visible=Config.Dist
 						local my=getHRP()
 						if my then ds.Text=string.format("%d m",(root.Position-my.Position).Magnitude) end
 					end
-					if hp and hum then hp.Visible=Config.HP; hp.Size=UDim2.new(0,3,math.clamp(hum.Health/math.max(hum.MaxHealth,1),0,1),0) end
+
 					local hl=ch:FindFirstChild("VESP")
 					if hl then hl.Enabled=Config.Glow end
 				end
@@ -375,8 +434,8 @@ local function bestTarget()
 	return best
 end
 
-local bindName2="V3Aim"..tostring(math.random(1,999999))
-RunService:BindToRenderStep(bindName2, Enum.RenderPriority.Camera.Value + 1000, function(dt)
+local aimBind="V3Aim"..tostring(math.random(1,999999))
+RunService:BindToRenderStep(aimBind, Enum.RenderPriority.Camera.Value + 1000, function(dt)
 	if not running then return end
 	local cam=workspace.CurrentCamera; if not cam then return end
 	if circle then
@@ -389,10 +448,12 @@ RunService:BindToRenderStep(bindName2, Enum.RenderPriority.Camera.Value + 1000, 
 	local part=bestTarget()
 	if not part then
 		if status then status.Text="Target: —"; status.TextColor3=C.sub end
+		fstatus.Text="aim: no target"
 		return
 	end
 	if circle then circle.Color=Color3.fromRGB(255,85,85) end
 	if status then status.Text="Target: "..(part.Parent and part.Parent.Name or "—"); status.TextColor3=C.ok end
+	fstatus.Text="locked · "..(part.Parent and part.Parent.Name or "")
 	if Config.Method=="Mouse" then
 		local sp=cam:WorldToViewportPoint(part.Position)
 		if mousemoverel then
@@ -407,7 +468,10 @@ end)
 --============================== INPUT ===============================
 UIS.InputBegan:Connect(function(i,gp)
 	if gp then return end
-	if matches(i,Config.MenuKey) then win.Visible=not win.Visible end
+	if matches(i,Config.MenuKey) then
+		win.Visible=not win.Visible
+		shadow.Visible=win.Visible
+	end
 	if matches(i,Config.AimKey) then
 		if Config.Mode=="Toggle" then aimHeld=not aimHeld else aimHeld=true end
 	end
@@ -419,7 +483,7 @@ end)
 --============================== UNLOAD ==============================
 function unload()
 	running=false
-	pcall(function() RunService:UnbindFromRenderStep(bindName2) end)
+	pcall(function() RunService:UnbindFromRenderStep(aimBind) end)
 	if circle then pcall(function() circle:Remove() end) end
 	clearESP()
 	pcall(function() gui:Destroy() end)
