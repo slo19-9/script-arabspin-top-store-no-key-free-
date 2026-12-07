@@ -56,12 +56,20 @@ local startFly, stopFly, unload
 --===================== ملفات + معرّف التثبيت ========================
 local DIR = "TopStoreV3"
 local hasFS = pcall(function() if not isfolder(DIR) then makefolder(DIR) end end)
+
 local function readF(n)
 	if not hasFS then return nil end
 	local ok,v = pcall(readfile, DIR.."/"..n)
-	return ok and v or nil
+	if ok and type(v) == "string" and #v > 0 then return v end
+	return nil
 end
-local function writeF(n,v) if hasFS then pcall(writefile, DIR.."/"..n, v) end end
+
+-- يرجّع true فقط إذا نجح الحفظ وتأكدنا منه بالقراءة العكسية
+local function writeF(n,v)
+	if not hasFS then return false end
+	if not pcall(writefile, DIR.."/"..n, v) then return false end
+	return readF(n) == v
+end
 
 local function hex(n)
 	local s = ""
@@ -69,18 +77,33 @@ local function hex(n)
 	return s
 end
 
-local INSTALL_ID = readF("install.id")
-if not INSTALL_ID or #INSTALL_ID < 16 then
-	INSTALL_ID = hex(32)
-	writeF("install.id", INSTALL_ID)
+-- فحص فعلي: هل بيئة الإكزكيوتور تحفظ الملفات؟
+local storageOk = false
+if hasFS then
+	storageOk = writeF("probe.tmp", "ok")
 end
+
+local INSTALL_ID = storageOk and readF("install.id") or nil
+local INSTALL_ID_FRESH = false
+
+if not INSTALL_ID or #INSTALL_ID < 16 then
+	local fresh = hex(32)
+	if storageOk then
+		if not writeF("install.id", fresh) then
+			storageOk = false          -- فشل الحفظ: لا نعتبر التعريف ثابتاً
+		end
+	end
+	INSTALL_ID = fresh
+	INSTALL_ID_FRESH = true
+end
+
 local HWID = ""
 pcall(function() if gethwid then HWID = gethwid() end end)
 
 local HTTP = request or (syn and syn.request) or http_request or (fluxus and fluxus.request)
 
 --===================== محرّك الترخيص ================================
-local Lic = { key=nil, status="none", reason="", expires=nil, lastOk=0, busy=false }
+local Lic = { key=nil, status="none", reason="", expires=nil, lastOk=0, busy=false, volatile=(not storageOk) }
 
 local function saveState()
 	writeF("license.json", HttpService:JSONEncode({
@@ -104,21 +127,66 @@ local function pick(t, keys)
 	return nil
 end
 
-local function classify(code, body, msg)
-	local m = string.lower(tostring(msg or ""))
-	if m:find("another") or m:find("device") or m:find("hwid") or m:find("install")
-		or m:find("already") or m:find("max") or m:find("in use") or m:find("other") then
-		return "used"
+local STATUS_ALIAS = {
+	-- نجاح
+	valid="valid", ok="valid", success="valid", active="valid", licensed="valid", activated="valid",
+	-- مستخدم على جهاز آخر
+	used="used", ["in-use"]="used", in_use="used", inuse="used", bound="used", already_used="used",
+	device_mismatch="used", wrong_device="used", max_activations="used", limit_reached="used", conflict="used",
+	-- منتهي
+	expired="expired", expiry="expired", out_of_date="expired",
+	-- ملغي
+	cancelled="cancelled", canceled="cancelled", revoked="cancelled", disabled="cancelled",
+	suspended="cancelled", banned="cancelled", inactive="cancelled", terminated="cancelled",
+	-- غير صحيح
+	invalid="invalid", not_found="invalid", unknown="invalid", missing="invalid", bad_key="invalid",
+}
+
+local function normState(s)
+	s = string.lower(tostring(s or ""))
+	s = s:gsub("^%s+",""):gsub("%s+$","")
+	s = s:gsub("[%s%-]+","_")
+	return s
+end
+
+local function classify(code, j, msg)
+	j = type(j) == "table" and j or {}
+
+	-- 1) حقل حالة صريح (له الأولوية على valid)
+	local explicit
+	for _, f in ipairs({"status","state","result","reason_code","error_code","code"}) do
+		local v = j[f]
+		if v ~= nil and type(v) ~= "table" then
+			local s = STATUS_ALIAS[normState(v)]
+			if s then explicit = s; break end
+		end
 	end
-	if m:find("expire") or m:find("ended") or m:find("انته") then return "expired" end
-	if m:find("revok") or m:find("banned") or m:find("suspend") or m:find("disabled") or m:find("cancel") or m:find("ملغ") then
-		return "revoked"
+
+	if explicit then
+		-- الحالة الصريحة تفوز، لكن "نجاح صريح" مع valid=false يُعتبر غير صحيح
+		if explicit == "valid" then
+			return (j.valid == false) and "invalid" or "valid"
+		end
+		return explicit
 	end
-	if code == 409 then return "used" end
+
+	-- 2) valid=true بدون حقل حالة = نجاح
+	if j.valid == true then return "valid" end
+
+	-- 3) نص الرسالة (قبل رمز HTTP، حتى لا يخدعنا 200)
+	local m = normState(msg)
+	if m:find("another") or m:find("device") or m:find("hwid") or m:find("already") or m:find("in_use") then return "used" end
+	if m:find("expire") then return "expired" end
+	if m:find("cancel") or m:find("revok") or m:find("disable") or m:find("suspend") then return "cancelled" end
+
+	-- 4) رموز HTTP كتأكيد للحالات السلبية (200 لا يعني نجاح)
+	if code == 409 or code == 423 then return "used" end
 	if code == 410 then return "expired" end
-	if code == 403 then return "revoked" end
+	if code == 403 then return "cancelled" end
 	if code == 401 or code == 404 or code == 422 then return "invalid" end
 	if code >= 500 then return "network" end
+
+	-- 5) الافتراضي: غير صحيح
 	return "invalid"
 end
 
@@ -127,10 +195,10 @@ local function verify(key, silent)
 	Lic.busy = true
 	local payload = HttpService:JSONEncode({
 		key = key,
-		installId = INSTALL_ID,
 		deviceId = INSTALL_ID,
-		hwid = HWID,
 		product = LICENSE.Product,
+		installId = INSTALL_ID,   -- حقل إضافي متوافق
+		hwid = HWID,
 		version = LICENSE.Version,
 	})
 	local res
@@ -145,9 +213,8 @@ local function verify(key, silent)
 	Lic.busy = false
 
 	if not res then
-		-- لا اتصال
 		if silent and Lic.lastOk > 0 and (os.time() - Lic.lastOk) < LICENSE.Grace then
-			Lic.status = "ok"
+			Lic.status = "valid"
 			return true, "وضع عدم الاتصال — سماح مؤقت"
 		end
 		Lic.status = "network"
@@ -158,35 +225,31 @@ local function verify(key, silent)
 	local body = res.Body or ""
 	local j
 	pcall(function() j = HttpService:JSONDecode(body) end)
-	j = type(j) == "table" and j or {}
+	if type(j) ~= "table" then j = {} end
 
-	local okField = pick(j, {"valid","ok","success","isValid","licensed","active"})
 	local msg = pick(j, {"message","reason","error","detail","error_description","title"})
-	local codeStr = pick(j, {"code","status","state","error_code"})
 	local exp = pick(j, {"expiresAt","expires_at","expiry","expires","validUntil"})
+	local state = classify(code, j, msg)
 
-	local success = (code >= 200 and code < 300) and (okField == nil or okField == true)
-
-	if success and okField ~= false then
-		Lic.key, Lic.status, Lic.reason, Lic.lastOk = key, "ok", "", os.time()
+	if state == "valid" then
+		Lic.key, Lic.status, Lic.reason, Lic.lastOk = key, "valid", "", os.time()
 		Lic.expires = exp
 		saveState()
 		return true, "تم التفعيل بنجاح."
 	end
 
-	local kind = classify(code, body, tostring(msg or codeStr or ""))
-	Lic.status = kind
-	Lic.reason = tostring(msg or codeStr or ("HTTP " .. code))
+	Lic.status = state
+	Lic.reason = tostring(msg or ("HTTP " .. code))
 	saveState()
 
 	local map = {
-		invalid = "المفتاح غير صحيح أو غير موجود.",
-		used    = "هذا المفتاح مستخدم على تثبيت آخر. اطلب نقل التثبيت من الموقع.",
-		expired = "انتهت صلاحية المفتاح." .. (exp and (" (انتهى: " .. tostring(exp) .. ")") or ""),
-		revoked = "تم إلغاء المفتاح." .. (msg and (" السبب: " .. tostring(msg)) or ""),
-		network = "خطأ في السيرفر، حاول لاحقاً.",
+		invalid   = "المفتاح غير صحيح أو غير موجود.",
+		used      = "هذا المفتاح مرتبط بجهاز آخر. اطلب نقل التثبيت من الموقع.",
+		expired   = "انتهت صلاحية الترخيص." .. (exp and (" (انتهى: " .. tostring(exp) .. ")") or ""),
+		cancelled = "الترخيص ملغي." .. (msg and (" السبب: " .. tostring(msg)) or ""),
+		network   = "خطأ في السيرفر، حاول لاحقاً.",
 	}
-	return false, map[kind] or ("فشل التفعيل: " .. tostring(msg or code))
+	return false, map[state] or ("فشل التفعيل: " .. tostring(msg or code))
 end
 
 loadState()
@@ -255,7 +318,7 @@ local v3 = inst("TextLabel",{Size=UDim2.fromOffset(30,17),Position=UDim2.new(1,-
 inst("UICorner",{CornerRadius=UDim.new(0,4)},v3)
 inst("TextLabel",{Size=UDim2.fromOffset(190,14),Position=UDim2.new(1,-230,0,34),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.sub,TextXAlignment=Enum.TextXAlignment.Right,Text="VENICE EDITION · ARABSPIN",Parent=top})
 
-local plabel = inst("TextLabel",{Size=UDim2.fromOffset(220,20),Position=UDim2.fromOffset(18,12),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=LP.Name,Parent=top)
+local plabel = inst("TextLabel",{Size=UDim2.fromOffset(220,20),Position=UDim2.fromOffset(18,12),BackgroundTransparency=1,Font=Enum.Font.GothamBold,TextSize=12,TextColor3=C.accent2,TextXAlignment=Enum.TextXAlignment.Left,Text=LP.Name,Parent=top})
 local licChip = inst("TextLabel",{Size=UDim2.fromOffset(150,16),Position=UDim2.fromOffset(18,34),BackgroundTransparency=1,Font=Enum.Font.Gotham,TextSize=10,TextColor3=C.ok,TextXAlignment=Enum.TextXAlignment.Left,Text="licensed",Parent=top})
 
 local closeB = inst("TextButton",{Size=UDim2.fromOffset(28,28),Position=UDim2.new(1,-40,0,15),BackgroundColor3=C.card2,BorderSizePixel=0,Font=Enum.Font.GothamBold,TextSize=14,TextColor3=C.sub,Text="×",Parent=top})
@@ -835,19 +898,24 @@ keyBox.FocusLost:Connect(function(enter) if enter then task.spawn(tryActivate) e
 
 -- تحقق صامت عند التشغيل
 task.spawn(function()
+	local warn = ""
+	if not storageOk then
+		warn = "⚠ الإكزكيوتور لا يحفظ الملفات — معرّف التثبيت يتغيّر كل تشغيل وقد يُرفض المفتاح كـ used.\n"
+	end
 	if Lic.key then
 		local ok,msg = verify(Lic.key, true)
 		if ok then onLicensed("restored") else
 			win.Visible=false
 			lwin.Visible=true
 			lstatus.TextColor3 = C.bad
-			lstatus.Text = msg
+			lstatus.Text = warn .. msg
 			keyBox.Text = Lic.key
 		end
 	else
 		win.Visible=false
 		lwin.Visible=true
-		lstatus.Text = "البرنامج يحتاج تفعيل. ضع المفتاح ثم اضغط تفعيل."
+		lstatus.TextColor3 = (not storageOk) and C.warn or C.sub
+		lstatus.Text = warn .. "البرنامج يحتاج تفعيل. ضع المفتاح ثم اضغط تفعيل."
 	end
 end)
 
