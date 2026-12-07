@@ -22,7 +22,7 @@ local LICENSE = {
 	Product = "top-store-v3",
 	Version = "3.0.0",
 	Grace   = 12 * 60 * 60,               -- ثواني سماح لو السيرفر وقع
-	StorePage = "https://YOUR-DOMAIN.com/licenses",
+	StorePage = "https://top-store-1.ai.studio/",
 }
 
 local C = {
