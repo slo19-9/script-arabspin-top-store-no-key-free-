@@ -1,6 +1,7 @@
 --===================================================================
 --  TOP STORE V3 · VENICE      |  Licensed build
 --  API: POST /api/licenses/verify
+--  Base: https://top-store-1.ai.studio
 --===================================================================
 local Players      = game:GetService("Players")
 local RunService   = game:GetService("RunService")
@@ -15,14 +16,14 @@ local LP   = Players.LocalPlayer
 local HOST = (gethui and gethui()) or game:GetService("CoreGui")
 if HOST:FindFirstChild("TopStoreV3") then HOST.TopStoreV3:Destroy() end
 
---===================== إعدادات الترخيص (عدّل هنا) ====================
+--===================== إعدادات الترخيص ==============================
 local LICENSE = {
-	Base = "https://top-store-1.ai.studio",   -- ← دومين موقعك بدون / في الآخر
+	Base    = "https://top-store-1.ai.studio",
 	Verify  = "/api/licenses/verify",
 	Product = "top-store-v3",
 	Version = "3.0.0",
 	Grace   = 12 * 60 * 60,               -- ثواني سماح لو السيرفر وقع
-	StorePage = "https://top-store-1.ai.studio/",
+	StorePage = "https://top-store-1.ai.studio/licenses",
 }
 
 local C = {
@@ -830,6 +831,19 @@ function runCommand(raw)
 	elseif cmd=="unload" then unload()
 	else say("أمر غير معروف: "..cmd) end
 end
+
+--===================== ANTI AFK =====================================
+task.spawn(function()
+	while running do
+		task.wait(58)
+		if Config.AntiAFK then
+			pcall(function()
+				VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+				VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			end)
+		end
+	end
+end)
 
 --===================== INPUT ========================================
 UIS.InputBegan:Connect(function(i,gp)
