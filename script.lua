@@ -17,7 +17,7 @@ if HOST:FindFirstChild("TopStoreV3") then HOST.TopStoreV3:Destroy() end
 
 --===================== إعدادات الترخيص (عدّل هنا) ====================
 local LICENSE = {
-	Base    = "https://YOUR-DOMAIN.com",   -- ← دومين موقعك بدون / في الآخر
+	Base = "https://top-store-1.ai.studio",   -- ← دومين موقعك بدون / في الآخر
 	Verify  = "/api/licenses/verify",
 	Product = "top-store-v3",
 	Version = "3.0.0",
