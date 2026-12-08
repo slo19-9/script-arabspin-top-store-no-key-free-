@@ -1,45 +1,33 @@
---[[  Venice Hub  —  نسخة مصححة  ]]
+--[[  Venice Hub — نسخة مستقلة بلا مكتبات  ]]
 if game.PlaceId ~= 13772394625 then return warn("داخل Blade Ball فقط") end
 
-local Players, RS, RunService = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService")
+local Players, RS, RunService, UIS = game:GetService("Players"), game:GetService("ReplicatedStorage"), game:GetService("RunService"), game:GetService("UserInputService")
 local LP = Players.LocalPlayer
 local Remotes = RS:WaitForChild("Remotes", 10)
 local ParryRemote = Remotes and Remotes:WaitForChild("ParryButtonPress", 10)
 
-local CFG = {
-    Parry = false, TTA = 0.18, PingOff = 0.02, Dot = 0.55,
-    Spam = 3, SpamGap = 0.03, OnlyMe = true,
-    Ability = false, AbilityTTA = 0.5,
-    BallESP = false, LineESP = false, AutoUnlock = false,
-}
+local CFG = { Parry=false, TTA=0.18, PingOff=0.02, Dot=0.55, Spam=3, SpamGap=0.03, OnlyMe=true, Ability=false, AbilityTTA=0.5, BallESP=false, LineESP=false, AutoUnlock=false }
+local SW, SWs, EM, EMs, AB, ABs = {},{},{},{},{},{}
+local R = {}
+local themeParts, acc = {}, Color3.fromRGB(160,90,255)
 
-local SW, SWs, EM, EMs, AB, ABs = {}, {}, {}, {}, {}, {}
-local R = { sword = nil, emote = nil, ability = nil, abilityBtn = nil }
-
--- ============ أدوات ============
-local function log(t) print("[VH]", t) end
-
+-- ===== أدوات =====
 local function findRemote(pats, excl)
     for _, o in ipairs(RS:GetDescendants()) do
         if (o:IsA("RemoteEvent") or o:IsA("RemoteFunction")) and o.Name ~= "ParryButtonPress" then
-            local n = o.Name:lower()
-            local skip = false
+            local n = o.Name:lower(); local skip = false
             if excl then for _, e in ipairs(excl) do if n:find(e) then skip = true break end end end
-            if not skip then
-                for _, p in ipairs(pats) do if n:find(p) then return o end end
-            end
+            if not skip then for _, p in ipairs(pats) do if n:find(p) then return o end end end
         end
     end
 end
-
 local function resolve()
-    R.sword      = findRemote({"equipsword","equip_sword","swordskin"}, {"abilitybutton"})
-    R.emote      = findRemote({"equipemote","playemote","emote","dance"}, {"abilitybutton"})
-    R.ability    = findRemote({"equipabilit","equip_abilit"}, {"abilitybutton"})
-    R.abilityBtn = findRemote({"abilitybutton","useabilit"})
+    R.sword = findRemote({"equipsword","equip_sword","swordskin"}, {"abilitybutton"})
+    R.emote = findRemote({"equipemote","playemote","emote","dance"}, {"abilitybutton"})
+    R.ability = findRemote({"equipabilit","equip_abilit"}, {"abilitybutton"})
+    R.btn = findRemote({"abilitybutton","useabilit"})
     return (R.sword or R.emote or R.ability) ~= nil
 end
-
 local function collect(pats, arr, seen)
     for _, o in ipairs(RS:GetDescendants()) do
         if o:IsA("Folder") then
@@ -47,10 +35,7 @@ local function collect(pats, arr, seen)
             for _, p in ipairs(pats) do
                 if n:find(p) then
                     for _, c in ipairs(o:GetChildren()) do
-                        if #arr < 600 and not seen[c.Name] and #c.Name > 2 then
-                            seen[c.Name] = true
-                            arr[#arr + 1] = c.Name
-                        end
+                        if #arr < 600 and not seen[c.Name] and #c.Name > 2 then seen[c.Name] = true; arr[#arr+1] = c.Name end
                     end
                     break
                 end
@@ -58,242 +43,88 @@ local function collect(pats, arr, seen)
         end
     end
 end
-
-local function fire(remote, ...)
-    if not remote then return false end
-    local ok = pcall(function() remote:FireServer(...) end)
-    if not ok then pcall(function() remote:InvokeServer(...) end) end
-    return ok
-end
-
+local function fire(r, ...) if not r then return false end; local ok = pcall(function() r:FireServer(...) end); if not ok then pcall(function() r:InvokeServer(...) end) end; return ok end
 local function root() local c = LP.Character; return c and c:FindFirstChild("HumanoidRootPart") end
 
--- ============ الواجهة ============
-local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
-local Window = Rayfield:CreateWindow({
-    Name = "Venice Hub  •  Blade Ball",
-    LoadingTitle = "Venice Hub", LoadingSubtitle = "Parry + Unlock",
-    Theme = "Amethyst",
-    ConfigurationSaving = { Enabled = true, FolderName = "VeniceHub", FileName = "Main" },
-    KeySystem = false,
-})
-local function note(a, b) Rayfield:Notify({ Title = a, Content = b, Duration = 4, Image = 4483362458 }) end
+-- ===== بناء الواجهة =====
+local C = { bg=Color3.fromRGB(16,14,22), pan=Color3.fromRGB(24,21,33), row=Color3.fromRGB(31,27,43), txt=Color3.fromRGB(235,232,245), dim=Color3.fromRGB(150,145,170) }
+local function mk(cl, pr, pa) local o = Instance.new(cl); for k,v in pairs(pr) do o[k]=v end; o.Parent = pa; return o end
+local function corner(o,r) mk("UICorner",{CornerRadius=UDim.new(0,r)},o) end
 
-local Fight  = Window:CreateTab("القتال", 4483362458)
-local Unlock = Window:CreateTab("الفتح", 4483362458)
-local Vis    = Window:CreateTab("الرؤية", 4483362458)
-local Thm    = Window:CreateTab("الثيمات", 4483362458)
-local Diag   = Window:CreateTab("تشخيص", 4483362458)
+local holder = (gethui and gethui()) or LP:WaitForChild("PlayerGui")
+local gui = mk("ScreenGui", {Name="VeniceHub", ResetOnSpawn=false, IgnoreGuiInset=true, ZIndexBehavior=Enum.ZIndexBehavior.Sibling}, holder)
 
-local ParryToggle
-ParryToggle = Fight:CreateToggle({ Name = "تشغيل الصدّ التلقائي", CurrentValue = false, Flag = "p",
-    Callback = function(v) CFG.Parry = v end })
+local main = mk("Frame", {Size=UDim2.new(0,470,0,330), Position=UDim2.new(0.5,-235,0.5,-165), BackgroundColor3=C.bg, BorderSizePixel=0}, gui)
+corner(main,12)
+mk("UIStroke", {Color=Color3.fromRGB(60,50,85), Thickness=1}, main)
 
-Fight:CreateKeybind({ Name = "كيبايند تشغيل/إيقاف", CurrentKeybind = "Q", HoldToInteract = false, Flag = "pk",
-    Callback = function()
-        CFG.Parry = not CFG.Parry
-        pcall(function() ParryToggle:Set(CFG.Parry) end)
-    end })
+local top = mk("Frame", {Size=UDim2.new(1,0,0,38), BackgroundColor3=C.pan, BorderSizePixel=0}, main)
+corner(top,12)
+mk("Frame", {Size=UDim2.new(1,0,0,1), Position=UDim2.new(0,0,1,-1), BackgroundColor3=acc, BorderSizePixel=0}, top)
+mk("TextLabel", {Text="VENICE HUB", Size=UDim2.new(1,-90,1,0), Position=UDim2.new(0,14,0,0), BackgroundTransparency=1, Font=Enum.Font.GothamBlack, TextSize=14, TextColor3=C.txt, TextXAlignment=Enum.TextXAlignment.Left}, top)
+local wm = mk("TextLabel", {Text="blade ball", Size=UDim2.new(0,80,0,16), Position=UDim2.new(1,-150,0,11), BackgroundTransparency=1, Font=Enum.Font.Gotham, TextSize=11, TextColor3=acc}, top)
+local closeB = mk("TextButton", {Text="✕", Size=UDim2.new(0,28,0,22), Position=UDim2.new(1,-34,0,8), BackgroundColor3=C.row, TextColor3=C.txt, Font=Enum.Font.GothamBold, TextSize=13, AutoButtonColor=false}, top)
+corner(closeB,6)
 
-Fight:CreateSlider({ Name = "نافذة الصدّ (ثانية)", Range = {0.05, 0.6}, Increment = 0.01, Suffix = "s",
-    CurrentValue = 0.18, Flag = "tta", Callback = function(v) CFG.TTA = v end })
-Fight:CreateSlider({ Name = "عدد ضغطات السبام", Range = {1, 6}, Increment = 1, Suffix = "x",
-    CurrentValue = 3, Flag = "sp", Callback = function(v) CFG.Spam = v end })
-Fight:CreateSlider({ Name = "الفاصل بين الضغطات", Range = {0.01, 0.1}, Increment = 0.01, Suffix = "s",
-    CurrentValue = 0.03, Flag = "sg", Callback = function(v) CFG.SpamGap = v end })
-Fight:CreateSlider({ Name = "تعويض البنق", Range = {0, 0.12}, Increment = 0.01, Suffix = "s",
-    CurrentValue = 0.02, Flag = "po", Callback = function(v) CFG.PingOff = v end })
-Fight:CreateSlider({ Name = "فلتر الاتجاه (Dot)", Range = {0.2, 0.95}, Increment = 0.05, Suffix = "",
-    CurrentValue = 0.55, Flag = "dt", Callback = function(v) CFG.Dot = v end })
-Fight:CreateToggle({ Name = "فقط الكرات المتجهة لي", CurrentValue = true, Flag = "om",
-    Callback = function(v) CFG.OnlyMe = v end })
-Fight:CreateSection("مساعدات")
-Fight:CreateToggle({ Name = "Auto Ability", CurrentValue = false, Flag = "ab",
-    Callback = function(v) CFG.Ability = v end })
+local side = mk("Frame", {Size=UDim2.new(0,110,1,-46), Position=UDim2.new(0,8,0,42), BackgroundColor3=C.pan, BorderSizePixel=0}, main)
+corner(side,8)
+local content = mk("Frame", {Size=UDim2.new(1,-126,1,-46), Position=UDim2.new(0,118,0,42), BackgroundColor3=C.pan, BorderSizePixel=0}, main)
+corner(content,8)
+local scroll = mk("ScrollingFrame", {Size=UDim2.new(1,-8,1,-8), Position=UDim2.new(0,4,0,4), BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=3, CanvasSize=UDim2.new(0,0,0,0), AutomaticCanvasSize=Enum.AutomaticSize.Y}, content)
 
-Unlock:CreateParagraph({ Title = "تنبيه",
-    Content = "الفتح محلي فقط: تشوفه أنت ولا يدخل مخزونك. اضغط «كشف الريموتات» أول إذا فشلت الأزرار." })
-local lbl = Unlock:CreateLabel("السيوف: 0 • الرقصات: 0 • القدرات: 0")
-
-Unlock:CreateButton({ Name = "كشف الكتالوج", Callback = function()
-    table.clear(SW); table.clear(SWs); table.clear(EM); table.clear(EMs); table.clear(AB); table.clear(ABs)
-    collect({"sword","blade"}, SW, SWs)
-    collect({"emote","dance"}, EM, EMs)
-    collect({"abilit"}, AB, ABs)
-    lbl:Set(("السيوف: %d • الرقصات: %d • القدرات: %d"):format(#SW, #EM, #AB))
-    note("كشف", (#SW + #EM + #AB) .. " عنصر.")
-end })
-
-Unlock:CreateButton({ Name = "فتح كل السيوف", Callback = function()
-    if not R.sword then resolve() end
-    if not R.sword then return note("فشل", "ما لقيت ريموت السيوف.") end
-    for i, name in ipairs(SW) do
-        fire(R.sword, name)
-        if i % 20 == 0 then task.wait(0.2) end
-    end
-    note("تم", ("جرّبت %d سيف."):format(#SW))
-end })
-
-Unlock:CreateButton({ Name = "فتح كل الرقصات", Callback = function()
-    if not R.emote then resolve() end
-    if not R.emote then return note("فشل", "ما لقيت ريموت الرقصات.") end
-    for i, name in ipairs(EM) do
-        fire(R.emote, name)
-        if i % 20 == 0 then task.wait(0.2) end
-    end
-    note("تم", ("جرّبت %d رقصة."):format(#EM))
-end })
-
-Unlock:CreateButton({ Name = "فتح كل القدرات", Callback = function()
-    if not R.ability then resolve() end
-    if not R.ability then return note("فشل", "ما لقيت ريموت القدرات.") end
-    for i, name in ipairs(AB) do
-        fire(R.ability, name)
-        if i % 10 == 0 then task.wait(0.2) end
-    end
-    note("تم", ("جرّبت %d قدرة."):format(#AB))
-end })
-
-Unlock:CreateToggle({ Name = "فتح تلقائي كل 8 ثوان", CurrentValue = false, Flag = "au",
-    Callback = function(v) CFG.AutoUnlock = v end })
-
-Unlock:CreateInput({ Name = "تجهيز سيف بالاسم", CurrentValue = "", PlaceholderText = "اسم السيف",
-    RemoveTextAfterFocusLost = false, Callback = function(v)
-        if not R.sword then resolve() end
-        if R.sword and v ~= "" then fire(R.sword, v); note("تجهيز", v) end
-    end })
-
-Unlock:CreateInput({ Name = "تشغيل رقصة بالاسم", CurrentValue = "", PlaceholderText = "اسم الرقصة",
-    RemoveTextAfterFocusLost = false, Callback = function(v)
-        if not R.emote then resolve() end
-        if R.emote and v ~= "" then fire(R.emote, v); note("رقصة", v) end
-    end })
-
-Vis:CreateToggle({ Name = "توهج الكرة", CurrentValue = false, Flag = "be",
-    Callback = function(v) CFG.BallESP = v end })
-Vis:CreateToggle({ Name = "خط على مسار الكرة", CurrentValue = false, Flag = "le",
-    Callback = function(v) CFG.LineESP = v end })
-Vis:CreateButton({ Name = "مسح الرؤية", Callback = function()
-    for _, o in ipairs(workspace:GetDescendants()) do
-        if o.Name == "VH" and (o:IsA("Highlight") or o:IsA("BillboardGui")) then o:Destroy() end
-    end
-end })
-
-Thm:CreateDropdown({ Name = "الثيم", Options = {"Amethyst","DarkBlue","Green","Material","Ocean","Serenity","Vaporwave","Bloom","Light","Default"},
-    CurrentOption = "Amethyst", Callback = function(o) pcall(function() Rayfield:ChangeTheme(o) end) end })
-
-Diag:CreateButton({ Name = "كشف الريموتات", Callback = function()
-    local out = {}
-    for _, o in ipairs(RS:GetDescendants()) do
-        if (o:IsA("RemoteEvent") or o:IsA("RemoteFunction")) and (o.Name:lower():find("equip") or o.Name:lower():find("emote") or o.Name:lower():find("sword")) then
-            table.insert(out, o:GetFullName())
-        end
-    end
-    print("=== ريموتات ===")
-    print(#out > 0 and table.concat(out, "\n") or "ما لقيت")
-    note("تم", #out .. " نتيجة في F9.")
-end })
-
-Diag:CreateButton({ Name = "إعادة ربط الريموتات", Callback = function()
-    note("ربط", resolve() and "تم الربط ✔" or "فشل — افتح اللعبة كاملة")
-end })
-
--- ============ محرك الصدّ ============
-local function timeToArrive(ball, r)
-    local rel = ball.Position - r.Position
-    local v = ball.AssemblyLinearVelocity
-    if v.Magnitude < 5 then return math.huge end
-    local closing = -rel:Dot(v.Unit)
-    if closing <= 0 then return math.huge end
-    return rel.Magnitude / closing
+local pages, tabs = {}, {}
+local order = {"القتال","الفتح","الرؤية","الثيمات","تشخيص"}
+for i, name in ipairs(order) do
+    local p = mk("ScrollingFrame", {Size=UDim2.new(1,0,1,0), BackgroundTransparency=1, BorderSizePixel=0, ScrollBarThickness=3, AutomaticCanvasSize=Enum.AutomaticSize.Y, Visible=(i==1), CanvasSize=UDim2.new(0,0,0,0)}, scroll)
+    p.Parent = content
+    p.Size = UDim2.new(1,-8,1,-8); p.Position = UDim2.new(0,4,0,4)
+    pages[name] = p
+    local t = mk("TextButton", {Text=name, Size=UDim2.new(1,-12,0,32), Position=UDim2.new(0,6,0,6+(i-1)*36), BackgroundColor3=(i==1 and acc or C.row), TextColor3=C.txt, Font=Enum.Font.GothamBold, TextSize=12, AutoButtonColor=false}, side)
+    corner(t,6)
+    if i==1 then table.insert(themeParts,t) end
+    tabs[name] = t
+    t.Activated:Connect(function()
+        for n, pg in pairs(pages) do pg.Visible = (n==name) end
+        for n, tb in pairs(tabs) do tb.BackgroundColor3 = (n==name and acc or C.row) end
+    end)
 end
 
-local lastBurst, lastAbility = 0, 0
+-- سحب
+local drag, ds, sp
+top.InputBegan:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then drag=true; ds=i.Position; sp=main.Position end end)
+UIS.InputChanged:Connect(function(i) if drag and (i.UserInputType==Enum.UserInputType.MouseMovement or i.UserInputType==Enum.UserInputType.Touch) then local d=i.Position-ds; main.Position=UDim2.new(sp.X.Scale,sp.X.Offset+d.X,sp.Y.Scale,sp.Y.Offset+d.Y) end end)
+UIS.InputEnded:Connect(function(i) if i.UserInputType==Enum.UserInputType.MouseButton1 or i.UserInputType==Enum.UserInputType.Touch then drag=false end end)
 
-RunService.Heartbeat:Connect(function()
-    local r = root(); if not r then return end
-    local f = workspace:FindFirstChild("Balls"); if not f then return end
+local float = mk("TextButton", {Text="V", Size=UDim2.new(0,38,0,38), Position=UDim2.new(0,20,0,110), BackgroundColor3=acc, TextColor3=Color3.new(1,1,1), Font=Enum.Font.GothamBlack, TextSize=15, Visible=false, AutoButtonColor=false}, gui)
+corner(float,19)
+closeB.Activated:Connect(function() main.Visible=false; float.Visible=true end)
+float.Activated:Connect(function() main.Visible=true; float.Visible=false end)
 
-    local best, bestT = nil, math.huge
-    for _, b in ipairs(f:GetChildren()) do
-        if b:IsA("BasePart") then
-            if CFG.BallESP and not b:FindFirstChild("VH") then
-                local h = Instance.new("Highlight")
-                h.Name = "VH"; h.FillColor = Color3.fromRGB(255,60,80); h.Parent = b
-            end
-            local t = timeToArrive(b, r)
-            if t < bestT then best, bestT = b, t end
-        end
-    end
-    if not best then return end
-
-    local v = best.AssemblyLinearVelocity
-    local dirOk = v.Magnitude > 0 and (r.Position - best.Position).Unit:Dot(v.Unit) >= CFG.Dot
-    local targetOk = (not CFG.OnlyMe) or dirOk
-
-    if CFG.Parry and targetOk and bestT <= (CFG.TTA + CFG.PingOff) and tick() - lastBurst > 0.14 then
-        lastBurst = tick()
-        local spam, gap = CFG.Spam, CFG.SpamGap
-        task.spawn(function()
-            for _ = 1, spam do
-                if ParryRemote then pcall(function() ParryRemote:FireServer() end) end
-                task.wait(gap)
-            end
-        end)
-    end
-
-    if CFG.Ability and bestT <= CFG.AbilityTTA and tick() - lastAbility > 0.6 then
-        lastAbility = tick()
-        if not R.abilityBtn then resolve() end
-        if R.abilityBtn then pcall(function() R.abilityBtn:FireServer() end) end
-    end
-end)
-
--- خط المسار
-local lines = {}
-RunService.RenderStepped:Connect(function()
-    if not CFG.LineESP then
-        for b, l in pairs(lines) do pcall(function() l:Remove() end) end
-        table.clear(lines)
-        return
-    end
-    local f = workspace:FindFirstChild("Balls"); if not f then return end
-    local r = root()
-    for _, b in ipairs(f:GetChildren()) do
-        if b:IsA("BasePart") and not lines[b] and Drawing then
-            local ok, l = pcall(function()
-                local d = Drawing.new("Line")
-                d.Thickness = 2; d.Color = Color3.fromRGB(255,80,100); d.Transparency = 1
-                return d
-            end)
-            if ok then lines[b] = l end
-        end
-    end
-    for b, l in pairs(lines) do
-        if b.Parent and r then
-            l.From = b.Position; l.To = r.Position; l.Visible = true
-        else
-            pcall(function() l:Remove() end)
-            lines[b] = nil
-        end
-    end
-end)
-
--- فتح تلقائي
-task.spawn(function()
-    while true do
-        task.wait(8)
-        if CFG.AutoUnlock then
-            if not R.sword then resolve() end
-            table.clear(SW); table.clear(SWs)
-            collect({"sword","blade"}, SW, SWs)
-            for i, name in ipairs(SW) do
-                fire(R.sword, name)
-                if i % 25 == 0 then task.wait(0.2) end
-            end
-        end
-    end
-end)
-
-resolve()
-note("Venice Hub", "كشف الكتالوج أول، بعدها أزرار الفتح. للصدّ: ابدأ 0.18 و3 ضغطات.")
+-- عناصر
+local function head(p, t)
+    local l = mk("TextLabel", {Text=t, Size=UDim2.new(1,-16,0,22), Position=UDim2.new(0,8,0,0), BackgroundTransparency=1, Font=Enum.Font.GothamBold, TextSize=11, TextColor3=acc, TextXAlignment=Enum.TextXAlignment.Left}, p)
+    return l
+end
+local function addLabel(p, t)
+    return mk("TextLabel", {Text=t, Size=UDim2.new(1,-16,0,34), BackgroundTransparency=1, Font=Enum.Font.Gotham, TextSize=11, TextColor3=C.dim, TextWrapped=true, TextXAlignment=Enum.TextXAlignment.Left}, p)
+end
+local function addButton(p, t, cb)
+    local b = mk("TextButton", {Text=t, Size=UDim2.new(1,-16,0,32), BackgroundColor3=C.row, TextColor3=C.txt, Font=Enum.Font.GothamBold, TextSize=12, AutoButtonColor=false}, p)
+    corner(b,6); b.Activated:Connect(cb); return b
+end
+local function addToggle(p, t, def, cb)
+    local row = mk("Frame", {Size=UDim2.new(1,-16,0,34), BackgroundColor3=C.row, BorderSizePixel=0}, p)
+    corner(row,6)
+    mk("TextLabel", {Text=t, Size=UDim2.new(1,-60,1,0), Position=UDim2.new(0,10,0,0), BackgroundTransparency=1, Font=Enum.Font.Gotham, TextSize=12, TextColor3=C.txt, TextXAlignment=Enum.TextXAlignment.Left}, row)
+    local pill = mk("TextButton", {Text="", Size=UDim2.new(0,40,0,20), Position=UDim2.new(1,-50,0.5,-10), BackgroundColor3=(def and acc or Color3.fromRGB(50,45,65)), AutoButtonColor=false}, row)
+    corner(pill,10)
+    local dot = mk("Frame", {Size=UDim2.new(0,14,0,14), Position=(def and UDim2.new(1,-17,0.5,-7) or UDim2.new(0,3,0.5,-7)), BackgroundColor3=Color3.new(1,1,1), BorderSizePixel=0}, pill)
+    corner(dot,7)
+    local on = def
+    local function paint() pill.BackgroundColor3 = on and acc or Color3.fromRGB(50,45,65); dot.Position = on and UDim2.new(1,-17,0.5,-7) or UDim2.new(0,3,0.5,-7) end
+    if def then table.insert(themeParts, pill) end
+    pill.Activated:Connect(function() on = not on; paint(); cb(on) end)
+    return {set=function(v) on=v; paint(); cb(v) end}
+end
+local function addSlider(p, t, mn, mx, inc, def, cb)
+    local row = mk("Frame", {Size=UDim2.new(1,-16,0,
